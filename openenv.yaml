@@ -1,0 +1,94 @@
+name: cognitiveops-rl
+version: "1.0.0"
+description: >
+  RL environment simulating enterprise cognitive workflows.
+  Three tasks of increasing difficulty: email triage (easy),
+  multi-constraint scheduling (medium), and multi-turn customer
+  support resolution (hard). Features partial observability via
+  attention budget, dense reward shaping, and deterministic graders.
+
+author: CognitiveOps Team
+license: MIT
+tags:
+  - enterprise
+  - cognitive-workflows
+  - email-triage
+  - scheduling
+  - customer-support
+  - partial-observability
+  - multi-turn
+  - openenv
+
+tasks:
+  - name: email_triage
+    difficulty: easy
+    description: Classify and route enterprise emails using correct priority actions
+    max_steps: 15
+    observation_schema:
+      type: object
+      properties:
+        email_id: {type: string}
+        subject: {type: string}
+        sender: {type: string}
+        sender_role: {type: string}
+        preview: {type: string}
+        emails_remaining: {type: integer}
+    action_schema:
+      type: string
+      enum: [classify_email, reply_email, escalate_email, archive_email, observe_detail, skip]
+    reward_range: [-1.0, 1.0]
+    score_range: [0.0, 1.0]
+
+  - name: scheduling
+    difficulty: medium
+    description: Resolve multi-constraint meeting conflicts while preserving focus blocks
+    max_steps: 20
+    observation_schema:
+      type: object
+      properties:
+        unscheduled_meetings: {type: array}
+        current_schedule: {type: object}
+        available_slots: {type: array}
+        focus_blocks: {type: array}
+    action_schema:
+      type: string
+      enum: [schedule_meeting, reschedule_meeting, decline_meeting, negotiate_slot, observe_detail]
+    reward_range: [-1.0, 1.0]
+    score_range: [0.0, 1.0]
+
+  - name: support_resolution
+    difficulty: hard
+    description: >
+      Multi-turn customer support with KB retrieval, customer sentiment
+      dynamics, escalation decisions, and satisfaction scoring.
+    max_steps: 25
+    observation_schema:
+      type: object
+      properties:
+        ticket_id: {type: string}
+        customer_name: {type: string}
+        category: {type: string}
+        conversation: {type: array}
+        kb_retrieved: {type: array}
+        customer_satisfaction: {type: number}
+    action_schema:
+      type: string
+      enum: [retrieve_kb, respond_customer, escalate_ticket, ask_clarification, close_ticket, observe_detail]
+    reward_range: [-1.0, 1.0]
+    score_range: [0.0, 1.0]
+
+endpoints:
+  reset: POST /reset
+  step: POST /step
+  state: GET /state/{session_id}
+  score: GET /score/{session_id}
+  tasks: GET /tasks
+
+docker:
+  port: 7860
+  healthcheck: GET /health
+
+huggingface:
+  space_type: docker
+  sdk: docker
+  app_port: 7860

@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CognitiveOps-RL Dashboard</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #334155;
+        }
+
+        /* Clean professional utility classes */
+        .glass {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .glass-panel {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            border-radius: 0.75rem;
+        }
+
+        /* Syntax Highlighting for JSON in Light Mode */
+        .json-key { color: #2563eb; }
+        .json-string { color: #16a34a; }
+        .json-number { color: #db2777; }
+        .json-boolean { color: #d97706; }
+        .json-null { color: #64748b; }
+
+        /* Custom scrollbar for Light Mode */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Subtle pulse for active elements */
+        .pulse-subtle {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: .7; }
+        }
+
+        /* Layout fixes */
+        .h-screen-nav { height: calc(100vh - 4rem); }
+        .flex-cols-adjust { grid-template-columns: 280px 1fr 350px; }
+    </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col">
+
+    <!-- Top Navigation Area -->
+    <nav class="h-16 glass w-full flex items-center justify-between px-6 z-50 shrink-0">
+        <div class="flex items-center space-x-4">
+            <div class="h-8 w-8 rounded bg-blue-600 flex items-center justify-center text-white font-bold shadow shadow-blue-600/30">
+                <i class="fas fa-brain"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-slate-800">CognitiveOps-RL</h1>
+                <p class="text-xs text-slate-500 font-medium">Enterprise AI Workflow Simulator</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center space-x-6">
+            <div class="flex items-center space-x-2 text-sm text-slate-600 font-medium">
+                <span class="relative flex h-3 w-3">
+                  <span id="ai-status-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 hidden"></span>
+                  <span id="ai-status-dot" class="relative inline-flex rounded-full h-3 w-3 bg-slate-500 transition-colors duration-300"></span>
+                </span>
+                <span id="ai-status-text">AI Agent Idle</span>
+            </div>
+            <button id="btn-auto-agent" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-sm font-medium transition-all shadow-sm flex items-center space-x-2">
+                <i class="fas fa-robot text-purple-400"></i>
+                <span id="btn-auto-text">Start Auto Agent</span>
+            </button>
+            <button onclick="resetSimulation()" class="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-colors" title="Reset Simulation">
+                <i class="fas fa-redo-alt"></i>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 h-screen-nav grid flex-cols-adjust gap-4 p-4 overflow-hidden relative">
+        
+        <!-- Left Panel: Control & State -->
+        <section class="flex flex-col gap-4 overflow-hidden h-full">
+            
+            <!-- Task Selector -->
+            <div class="glass-panel rounded-xl p-4 shrink-0 shadow-lg border-t border-slate-700/50">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Environment Config</h2>
+                
+                <label class="block text-sm text-slate-300 mb-1">Select Task Scenario</label>
+                <select id="task-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500 transition-colors w-full mb-3 shadow-inner">
+                    <option value="email_triage">📧 Email Triage (Easy)</option>
+                    <option value="scheduling">📅 Scheduling (Medium)</option>
+                    <option value="support_resolution">🎧 Customer Support (Hard)</option>
+                </select>
+
+                <button onclick="initTask()" class="w-full py-2 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white rounded-lg text-sm font-medium transition-all shadow-lg shadow-blue-900/50">
+                    Initialize Environment
+                </button>
+                
+                <div id="session-info" class="mt-3 text-xs text-slate-500 hidden break-all">
+                    Session: <span id="session-id-display" class="font-mono text-slate-400"></span>
+                </div>
+            </div>
+
+            <!-- Current State Metrics -->
+            <div class="glass-panel rounded-xl p-4 flex-1 flex flex-col overflow-hidden shadow-lg border-t border-slate-700/50">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Current State</h2>
+                
+                <div class="grid grid-cols-2 gap-3 mb-4 shrink-0">
+                    <div class="bg-slate-800/50 rounded-lg p-3 border border-slate-700/50">
+                        <div class="text-xs text-slate-400">Step</div>
+                        <div class="text-xl font-bold font-mono text-blue-400"><span id="metric-step">0</span><span class="text-slate-500 text-sm">/<span id="metric-max-steps">-</span></span></div>
+                    </div>
+                    <div class="bg-slate-800/50 rounded-lg p-3 border border-slate-700/50">
+                        <div class="text-xs text-slate-400">Attention</div>
+                        <div class="text-xl font-bold font-mono text-amber-400"><span id="metric-attention">-</span><i class="fas fa-eye ml-1 text-sm opacity-50"></i></div>
+                    </div>
+                    <div class="bg-slate-800/50 rounded-lg p-3 border border-slate-700/50 col-span-2">
+                        <div class="text-xs text-slate-400">Latest Reward</div>
+                        <div class="flex items-end justify-between">
+                            <div class="text-xl font-bold font-mono" id="metric-reward">0.00</div>
+                            <div class="text-xs text-slate-500 max-w-[60%] truncate" id="metric-reward-expl">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex-1 overflow-auto bg-slate-900 rounded-lg border border-slate-800 p-2 shadow-inner">
+                    <div class="text-xs text-slate-500 mb-2 px-1">Available Actions</div>
+                    <div id="available-actions-list" class="flex flex-wrap gap-2 px-1">
+                        <!-- Populated by JS -->
+                        <span class="text-sm text-slate-600 italic">Initialize to see actions</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Center Panel: Observation & Visualisation -->
+        <section class="glass-panel rounded-xl flex flex-col overflow-hidden shadow-2xl border border-slate-700/50 relative">
+            
+            <div class="bg-slate-800/80 p-3 border-b border-slate-700 flex justify-between items-center z-10 backdrop-blur-md">
+                <div class="flex items-center space-x-2">
+                    <i class="fas fa-eye text-blue-400"></i>
+                    <h2 class="text-sm font-semibold tracking-wide">Environment Observation</h2>
+                </div>
+                <!-- Status Badge -->
+                <div id="env-status-badge" class="px-2 py-1 rounded text-xs font-bold bg-slate-700 text-slate-400">UNINITIALIZED</div>
+            </div>
+
+            <!-- JSON Viewer Area -->
+            <div class="flex-1 overflow-auto bg-[#0a0f1a] relative group">
+                <button onclick="copyObservation()" class="absolute top-2 right-2 p-2 bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white rounded backdrop-blur opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                    <i class="fas fa-copy"></i>
+                </button>
+                <pre id="observation-json" class="p-4 text-sm font-mono leading-relaxed whitespace-pre-wrap break-words h-full overflow-y-auto"><span class="text-slate-600">// Select a task and initialize to view environment state.</span></pre>
+            </div>
+            
+            <!-- Agent Thought Process overlay (visible when agent runs) -->
+            <div id="agent-thinking-overlay" class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-900 via-slate-900/95 to-transparent pt-12 pb-4 px-4 transform translate-y-full transition-transform duration-300 z-20 border-t border-purple-500/30">
+                <div class="flex items-start space-x-3 max-w-2xl mx-auto">
+                    <div class="mt-1 h-6 w-6 rounded-full bg-purple-500/20 flex items-center justify-center shrink-0">
+                        <i class="fas fa-robot text-purple-400 text-xs animate-pulse"></i>
+                    </div>
+                    <div class="flex-1">
+                        <p class="text-xs font-bold text-purple-400 mb-1 uppercase tracking-wider">Agent Reasoning</p>
+                        <p id="agent-reasoning-text" class="text-sm text-slate-300 italic leading-snug">Waiting for LLM response...</p>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Right Panel: History & Leaderboard -->
+        <section class="flex flex-col gap-4 overflow-hidden h-full">
+            
+            <div class="glass-panel rounded-xl flex-1 flex flex-col overflow-hidden shadow-lg border-t border-slate-700/50">
+                 <div class="p-3 border-b border-slate-700/50 bg-slate-800/30">
+                    <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider"><i class="fas fa-history mr-1"></i> Action History</h2>
+                </div>
+                <div id="history-list" class="flex-1 overflow-y-auto p-3 space-y-3 bg-slate-900/50">
+                    <!-- History items -->
+                    <div class="text-center text-sm text-slate-600 italic py-8">No actions taken yet.</div>
+                </div>
+            </div>
+
+            <!-- Score / End State -->
+            <div class="glass-panel rounded-xl p-4 shrink-0 shadow-lg border-t border-slate-700/50 hidden" id="final-score-panel">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Episode Complete</h2>
+                <div class="bg-slate-900 rounded-lg p-4 text-center border border-slate-700 shadow-inner">
+                    <div class="text-sm text-slate-400 mb-1">Final Score</div>
+                    <div class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400" id="final-score-value">0.00</div>
+                    <div class="mt-3">
+                        <button onclick="initTask()" class="text-sm text-blue-400 hover:text-blue-300 transition-colors">
+                            <i class="fas fa-redo text-xs mr-1"></i> Play Again
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- UI State & Logic -->
+    <script>
+        // State
+        let currentSessionId = null;
+        let currentTask = null;
+        let isDone = false;
+        let isAgentRunning = false;
+        let agentInterval = null;
+        let lastObservation = null;
+
+        // Elements
+        const elObsJson = document.getElementById('observation-json');
+        const elStep = document.getElementById('metric-step');
+        const elMaxSteps = document.getElementById('metric-max-steps');
+        const elAttention = document.getElementById('metric-attention');
+        const elReward = document.getElementById('metric-reward');
+        const elRewardExpl = document.getElementById('metric-reward-expl');
+        const elActionsList = document.getElementById('available-actions-list');
+        const elHistory = document.getElementById('history-list');
+        const elBadge = document.getElementById('env-status-badge');
+        const elSessionId = document.getElementById('session-id-display');
+        const elSessionContainer = document.getElementById('session-info');
+        
+        // Agent Elements
+        const btnAuto = document.getElementById('btn-auto-agent');
+        const btnAutoText = document.getElementById('btn-auto-text');
+        const statusDot = document.getElementById('ai-status-dot');
+        const statusPing = document.getElementById('ai-status-ping');
+        const statusText = document.getElementById('ai-status-text');
+        const thinkingOverlay = document.getElementById('agent-thinking-overlay');
+        const reasoningText = document.getElementById('agent-reasoning-text');
+
+        // Color mapping for rewards
+        function getRewardColor(val) {
+            if (val > 0) return 'text-emerald-400';
+            if (val < 0) return 'text-rose-400';
+            return 'text-slate-400';
+        }
+
+        // Action color classes
+        const actionColors = {
+            'classify_email': 'bg-blue-500/20 text-blue-400 border-blue-500/30',
+            'reply_email': 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
+            'escalate_email': 'bg-rose-500/20 text-rose-400 border-rose-500/30',
+            'archive_email': 'bg-slate-500/20 text-slate-400 border-slate-500/30',
+            'observe_detail': 'bg-amber-500/20 text-amber-400 border-amber-500/30',
+            'schedule_meeting': 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30',
+            'respond_customer': 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30',
+            'skip': 'bg-slate-800 text-slate-500 border-slate-700'
+        };
+        const getActionStyle = (action) => actionColors[action] || 'bg-slate-700/50 text-slate-300 border-slate-600';
+
+
+        // Simple syntax syntax highlighting
+        function syntaxHighlight(json) {
+            if (typeof json != 'string') {
+                json = JSON.stringify(json, undefined, 2);
+            }
+            json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                var cls = 'json-number';
+                if (/^"/.test(match)) {
+                    if (/:$/.test(match)) {
+                        cls = 'json-key';
+                    } else {
+                        cls = 'json-string';
+                    }
+                } else if (/true|false/.test(match)) {
+                    cls = 'json-boolean';
+                } else if (/null/.test(match)) {
+                    cls = 'json-null';
+                }
+                return '<span class="' + cls + '">' + match + '</span>';
+            });
+        }
+
+        // Initialize / Reset
+        async function initTask() {
+            stopAutoAgent();
+            const taskName = document.getElementById('task-select').value;
+            currentTask = taskName;
+            
+            // Clean UI
+            elHistory.innerHTML = '';
+            document.getElementById('final-score-panel').classList.add('hidden');
+            elReward.textContent = '0.00';
+            elReward.className = 'text-xl font-bold font-mono text-slate-400';
+            elRewardExpl.textContent = '-';
+            
+            try {
+                // Flash loading
+                elObsJson.innerHTML = '<span class="text-blue-400 animate-pulse">Initializing environment...</span>';
+                elBadge.className = 'px-2 py-1 rounded text-xs font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30';
+                elBadge.textContent = 'LOADING';
+
+                const res = await fetch('/reset', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({task_name: taskName, seed: Math.floor(Math.random()*1000)})
+                });
+                
+                if (!res.ok) throw new Error(await res.text());
+                
+                const data = await res.json();
+                currentSessionId = data.session_id;
+                isDone = false;
+                
+                // Show session
+                elSessionId.textContent = currentSessionId.split('-')[0] + '...';
+                elSessionContainer.classList.remove('hidden');
+
+                updateUI(data.observation);
+                
+                // Add start to history
+                addHistoryItem('system', `Initialized ${taskName}`, null, 'Environment ready');
+
+            } catch (err) {
+                console.error(err);
+                elObsJson.textContent = `Error initializing: ${err.message}`;
+                elBadge.className = 'px-2 py-1 rounded text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
+                elBadge.textContent = 'ERROR';
+            }
+        }
+
+        // Core UI Update function
+        // Core UI Update function
+        function updateUI(obs) {
+            lastObservation = obs;
+            
+            // Update observation block
+            elObsJson.innerHTML = syntaxHighlight(obs);
+            
+            // Update metrics
+            elStep.textContent = obs.step;
+            elMaxSteps.textContent = obs.max_steps;
+            elAttention.textContent = obs.attention_budget;
+            
+            // Generate action buttons
+            elActionsList.innerHTML = '';
+            obs.available_actions.forEach(act => {
+                const style = getActionStyle(act);
+                const btn = document.createElement('span');
+                btn.className = `px-2 py-1 rounded text-xs font-medium border ${style} cursor-not-allowed opacity-80`;
+                btn.textContent = act;
+                btn.title = "Actions are taken by the AI Agent";
+                elActionsList.appendChild(btn);
+            });
+
+            // Status Badge
+            if (isDone) {
+                elBadge.className = 'px-2 py-1 rounded text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-[0_0_10px_rgba(16,185,129,0.2)]';
+                elBadge.innerHTML = '<i class="fas fa-check-circle mr-1"></i> DONE';
+            } else {
+                elBadge.className = 'px-2 py-1 rounded text-xs font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30';
+                elBadge.innerHTML = '<i class="fas fa-play mr-1 text-xs"></i> RUNNING';
+            }
+        }
+
+        // Copy JSON observation
+        function copyObservation() {
+            if (lastObservation) {
+                navigator.clipboard.writeText(JSON.stringify(lastObservation, null, 2));
+                // Optional: flash notification
+            }
+        }
+
+        // Execute step in environment
+        async function executeStep(actionPayload) {
+            if (!currentSessionId || isDone) return;
+            
+            try {
+                const reqBody = {
+                    session_id: currentSessionId,
+                    action_type: actionPayload.action_type,
+                    parameters: actionPayload.parameters || {},
+                    reasoning: actionPayload.reasoning || ""
+                };
+
+                const res = await fetch('/step', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(reqBody)
+                });
+                
+                if (!res.ok) throw new Error(await res.text());
+                
+                const data = await res.json();
+                const reward = data.reward;
+                isDone = data.done;
+                const outcome = data.info.task_result?.outcome || "Completed act";
+
+                // Update reward visuals
+                elReward.textContent = (reward.value > 0 ? '+' : '') + reward.value.toFixed(2);
+                elReward.className = `text-xl font-bold font-mono ${getRewardColor(reward.value)}`;
+                elRewardExpl.textContent = reward.explanation || "-";
+                elRewardExpl.title = reward.explanation;
+
+                updateUI(data.observation);
+                
+                // Add to history
+                addHistoryItem('agent', actionPayload.action_type, reward.value, outcome, actionPayload.reasoning);
+
+                if (isDone) {
+                    await fetchFinalScore();
+                    stopAutoAgent();
+                }
+
+            } catch (err) {
+                console.error("Step execution failed", err);
+                addHistoryItem('system', 'ERROR', null, err.message);
+                stopAutoAgent();
+            }
+        }
+
+        async function fetchFinalScore() {
+            try {
+                const res = await fetch(`/score/${currentSessionId}`);
+                const data = await res.json();
+                
+                document.getElementById('final-score-panel').classList.remove('hidden');
+                document.getElementById('final-score-value').textContent = data.score.toFixed(2);
+                
+                // Add to history
+                addHistoryItem('system', 'EPISODE COMPLETE', null, `Final Score: ${data.score.toFixed(2)}`);
+            } catch (e) {
+                console.error("Score fetch failed", e);
+            }
+        }
+
+        function addHistoryItem(source, title, reward, desc, reasoning = null) {
+            const el = document.createElement('div');
+            el.className = 'bg-slate-800/80 rounded border border-slate-700/50 p-2 shadow-sm text-sm border-l-2';
+            
+            // Source formatting
+            if (source === 'agent') {
+                el.classList.add('border-l-purple-500');
+                const rewClass = getRewardColor(reward);
+                const rewSign = reward > 0 ? '+' : '';
+                
+                let html = `
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="font-bold text-slate-200">${title}</span>
+                        <span class="font-mono text-xs ${rewClass} font-bold">${rewSign}${reward.toFixed(2)}</span>
+                    </div>
+                `;
+                if (reasoning) {
+                    html += `<div class="text-xs text-purple-400 mb-1 italic opacity-80"><i class="fas fa-comment-dots mr-1 text-[10px]"></i>"${reasoning}"</div>`;
+                }
+                html += `<div class="text-xs text-slate-400 truncate mt-1">${desc}</div>`;
+                el.innerHTML = html;
+            } else {
+                el.classList.add('border-l-blue-500');
+                el.innerHTML = `
+                    <div class="font-bold text-blue-400 text-xs uppercase">${title}</div>
+                    <div class="text-xs text-slate-400 mt-1">${desc}</div>
+                `;
+            }
+
+            elHistory.prepend(el);
+        }
+
+        // ── LLM Agent Integration ─────────────────────
+
+        btnAuto.addEventListener('click', toggleAutoAgent);
+
+        function toggleAutoAgent() {
+            if (!currentSessionId) {
+                alert("Please initialize a task first.");
+                return;
+            }
+            if (isDone) {
+                alert("Episode is finished. Please initialize a new task.");
+                return;
+            }
+
+            if (isAgentRunning) {
+                stopAutoAgent();
+            } else {
+                startAutoAgent();
+            }
+        }
+
+        function startAutoAgent() {
+            isAgentRunning = true;
+            btnAuto.className = "px-4 py-2 bg-rose-900/50 hover:bg-rose-900 border border-rose-700 text-rose-300 rounded-lg text-sm font-medium transition-all shadow-sm flex items-center space-x-2";
+            btnAutoText.textContent = "Stop Agent";
+            
+            // Start agent UI states
+            statusDot.classList.replace('bg-slate-500', 'bg-emerald-400');
+            statusPing.classList.remove('hidden');
+            statusText.textContent = "Agent Active";
+            statusText.className = "text-emerald-400 font-medium";
+
+            // Run first loop immediately
+            runAgentLoop();
+        }
+
+        function stopAutoAgent() {
+            isAgentRunning = false;
+            clearTimeout(agentInterval);
+            
+            btnAuto.className = "px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg text-sm font-medium transition-all shadow-sm flex items-center space-x-2";
+            btnAutoText.textContent = "Start Auto Agent";
+            
+            statusDot.classList.replace('bg-emerald-400', 'bg-slate-500');
+            statusDot.classList.remove('bg-purple-500'); // in case it was thinking
+            statusPing.classList.add('hidden');
+            statusText.textContent = "AI Agent Idle";
+            statusText.className = "text-slate-300";
+            
+            hideThinkingOverlay();
+        }
+
+        function showThinkingOverlay() {
+            thinkingOverlay.classList.remove('translate-y-full');
+            statusDot.classList.replace('bg-emerald-400', 'bg-purple-500');
+            statusText.textContent = "Agent Thinking...";
+            statusText.className = "text-purple-400 font-medium";
+            
+            // Randomize thinking text slightly for visual interest
+            const phrases = [
+                "Analyzing observation and constraints...",
+                "Evaluating policy space...",
+                "Querying language model for optimal action...",
+                "Processing hidden state probabilities..."
+            ];
+            reasoningText.textContent = phrases[Math.floor(Math.random() * phrases.length)];
+        }
+
+        function hideThinkingOverlay() {
+            thinkingOverlay.classList.add('translate-y-full');
+            if (isAgentRunning) {
+                statusDot.classList.replace('bg-purple-500', 'bg-emerald-400');
+                statusText.textContent = "Agent Active";
+                statusText.className = "text-emerald-400 font-medium";
+            }
+        }
+
+        async function runAgentLoop() {
+            if (!isAgentRunning || isDone) {
+                stopAutoAgent();
+                return;
+            }
+
+            try {
+                showThinkingOverlay();
+
+                // 1. Ask LLM endpoint for next action
+                const res = await fetch('/agent-step', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        session_id: currentSessionId,
+                        observation: lastObservation.context,
+                        task_name: currentTask,
+                        step: lastObservation.step + 1
+                    })
+                });
+
+                if (!res.ok) {
+                    const errText = await res.text();
+                    throw new Error(`LLM call failed: ${res.status} - ${errText}`);
+                }
+
+                const data = await res.json();
+                const action = data.action;
+
+                // Update overlay with reasoning before doing the action
+                reasoningText.textContent = action.reasoning || "Executing chosen action...";
+
+                // Brief pause so user can read reasoning
+                await new Promise(r => setTimeout(r, 800));
+                
+                hideThinkingOverlay();
+
+                // 2. Execute it in environment
+                await executeStep(action);
+
+                // 3. Schedule next loop if not done
+                if (!isDone && isAgentRunning) {
+                    // Small delay to make it visually pleasing and not overwhelm server
+                    agentInterval = setTimeout(runAgentLoop, 1500); 
+                } else if (isDone) {
+                    stopAutoAgent();
+                }
+
+            } catch (err) {
+                console.error("Agent loop error:", err);
+                hideThinkingOverlay();
+                addHistoryItem('system', 'AGENT ERROR', null, err.message);
+                
+                if(err.message.includes("OPENAI_API_KEY")) {
+                    alert("Missing OpenAI API Key! Please configure the .env file.");
+                }
+                
+                stopAutoAgent();
+            }
+        }
+
+        // Global functions
+        window.resetSimulation = () => {
+            if (confirm("Reset simulation to a fresh state?")) {
+                if(isAgentRunning) stopAutoAgent();
+                initTask();
+            }
+        };
+
+        // Initial load
+        window.addEventListener('DOMContentLoaded', () => {
+            // Pick a task and init
+            setTimeout(initTask, 500);
+        });
+
+    </script>
+</body>
+</html>
